@@ -1,3 +1,24 @@
+// ==UserScript==
+// @name         Link4m (Teelez)
+// @namespace    https://github.com/anbvvvg4-jpg
+// @version      1.2
+// @description  Link4m Custom by Teelez
+// @match        https://link4m.net/*
+// @match        https://link4m.com/*
+// @match        https://*.link4m.net/*
+// @match        https://*.link4m.com/*
+// @match        https://link4m.org/*
+// @grant        GM_info
+// @grant        GM_xmlhttpRequest
+// @grant        GM.xmlHttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_setClipboard
+// @connect      *
+// @run-at       document-idle
+// @noframes
+// ==/UserScript==
+
 function g$() {
   $ = $
   e$ = e$
@@ -4928,3 +4949,6 @@ function Ke() {
 function Vb() {
   return null;
 }
+
+// Khởi chạy script
+ g$();
