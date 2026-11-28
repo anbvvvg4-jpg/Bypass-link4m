@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '2.1';
+const VERSION = '2.2';
 const TWO_CAPTCHA_KEY = 'f02e31f4a6f3e8e72a3b792718b46245';
 const TWO_CAPTCHA_IN = 'https://2captcha.com/in.php';
 const TWO_CAPTCHA_RES = 'https://2captcha.com/res.php';
@@ -11,7 +11,6 @@ function gmXhr(opts) {
     const runner = (typeof GM_xmlhttpRequest === 'function') ? GM_xmlhttpRequest
       : (typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') ? GM.xmlHttpRequest
       : null;
-
     if (runner) {
       runner({
         method: opts.method || 'GET',
@@ -31,16 +30,12 @@ function gmXhr(opts) {
         ontimeout: () => reject(new Error('timeout')),
       });
     } else {
-      fetch(opts.url, {
-        method: opts.method || 'GET',
-        headers: opts.headers || {},
-        body: opts.data,
-        credentials: 'include',
-      }).then(async (res) => {
-        const text = await res.text();
-        if (res.ok) resolve({ status: res.status, responseText: text, finalUrl: res.url });
-        else reject(Object.assign(new Error('HTTP ' + res.status), { status: res.status, responseText: text }));
-      }).catch(reject);
+      fetch(opts.url, { method: opts.method || 'GET', headers: opts.headers || {}, body: opts.data, credentials: 'include' })
+        .then(async (res) => {
+          const text = await res.text();
+          if (res.ok) resolve({ status: res.status, responseText: text, finalUrl: res.url });
+          else reject(Object.assign(new Error('HTTP ' + res.status), { status: res.status, responseText: text }));
+        }).catch(reject);
     }
   });
 }
@@ -50,11 +45,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function httpWithRetry(url, opts = {}) {
   let attempt = 0, lastErr;
   while (attempt < NET_RETRY_MAX) {
-    try {
-      return await gmXhr({ ...opts, url });
-    } catch (e) {
-      lastErr = e;
-      attempt++;
+    try { return await gmXhr({ ...opts, url }); }
+    catch (e) {
+      lastErr = e; attempt++;
       if (attempt >= NET_RETRY_MAX) break;
       setStatus(`⚠ Mất mạng — chờ kết nối lại (${attempt}/${NET_RETRY_MAX})`, 'warn');
       await sleep(Math.min(1000 * 2 ** attempt, 16000));
@@ -63,19 +56,19 @@ async function httpWithRetry(url, opts = {}) {
   throw lastErr;
 }
 
-const UI = {
-  root: null, panel: null, fab: null,
-  statusText: null, spin: null, cdfill: null, cdline: null,
-  notice: null, input: null, go: null, urlwrap: null,
-  result: null, rurl: null, rCopy: null, rOpen: null, iform: null,
-  countdownTimer: null, countdownEnd: 0,
-};
+const UI = { root: null, panel: null, fab: null, statusText: null, spin: null, cdfill: null, cdline: null, notice: null, input: null, go: null, urlwrap: null, result: null, rurl: null, rCopy: null, rOpen: null, iform: null, countdownTimer: null, countdownEnd: 0 };
 
 function setStatus(msg, kind = 'info', spinning = false) {
   if (!UI.statusText) return;
   UI.statusText.textContent = msg;
   UI.statusText.className = 'stx ' + kind;
   if (UI.spin) UI.spin.classList.toggle('on', spinning);
+}
+
+function stopCountdown() {
+  if (UI.countdownTimer) { clearTimeout(UI.countdownTimer); UI.countdownTimer = null; }
+  if (UI.cdfill) UI.cdfill.style.width = '0%';
+  if (UI.cdline) UI.cdline.style.display = 'none';
 }
 
 function startCountdown(seconds, label = 'Chờ') {
@@ -94,23 +87,10 @@ function startCountdown(seconds, label = 'Chờ') {
   tick();
 }
 
-function stopCountdown() {
-  if (UI.countdownTimer) { clearTimeout(UI.countdownTimer); UI.countdownTimer = null; }
-  if (UI.cdfill) UI.cdfill.style.width = '0%';
-  if (UI.cdline) UI.cdline.style.display = 'none';
-}
-
-const CSS = `
-*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-.panel{position:relative;width:min(372px,calc(100vw - 24px));border-radius:22px;overflow:hidden;color:#fff;line-height:1.5;
-background:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.04) 55%,rgba(255,255,255,.1));
--webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);
-border:1px solid rgba(255,255,255,.34);
-box-shadow:0 22px 54px rgba(0,0,0,.75),0 0 0 1px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -18px 40px rgba(0,0,0,.25);
-animation:l4m-pop .38s cubic-bezier(.2,.9,.3,1.15)}
+const CSS = `*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.panel{position:relative;width:min(372px,calc(100vw - 24px));border-radius:22px;overflow:hidden;color:#fff;line-height:1.5;background:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.04) 55%,rgba(255,255,255,.1));-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);border:1px solid rgba(255,255,255,.34);box-shadow:0 22px 54px rgba(0,0,0,.75),0 0 0 1px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -18px 40px rgba(0,0,0,.25);animation:l4m-pop .38s cubic-bezier(.2,.9,.3,1.15)}
 @keyframes l4m-pop{from{opacity:0;transform:translateY(18px) scale(.93)}to{opacity:1;transform:none}}
 @keyframes l4m-rot{to{transform:rotate(360deg)}}
-@keyframes l4m-pulse{50%{opacity:.4;transform:scale(.7)}}
 .head{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid rgba(255,255,255,.14)}
 .logo{flex:none;width:20px;height:20px;animation:l4m-rot 7s linear infinite}
 .title{flex:1;min-width:0;font-size:14.5px;font-weight:900;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 0 #000}
@@ -118,37 +98,50 @@ animation:l4m-pop .38s cubic-bezier(.2,.9,.3,1.15)}
 .min{flex:none;width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:10px;color:#fff;font-size:17px;cursor:pointer;transition:transform .18s,background .18s,color .18s}
 .min:hover{background:#fff;color:#000;transform:rotate(90deg) scale(1.08)}
 .status{position:relative;display:flex;align-items:center;gap:10px;min-height:46px;padding:11px 14px;font-size:13.5px;color:#e8e8e8;border-bottom:1px solid rgba(255,255,255,.14)}
-#statusText{flex:1;min-width:0;word-break:break-word;font-weight:600}
-.stx.ok{color:#fff}.stx.err{color:#bbb}.stx.warn{color:#ddd}.stx.info{color:#fff}
+#statusText{flex:1;min-width:0;word-break:break-word;font-weight:600;transition:color .2s}
+.stx.ok{color:#fff;text-shadow:0 0 10px rgba(255,255,255,.7)}
+.stx.err{color:#bbb;text-decoration:underline wavy rgba(255,255,255,.6);text-underline-offset:4px}
+.stx.warn{color:#ddd}
+.stx.info{color:#fff}
 .spin{display:none;width:16px;height:16px;flex:none}
-.spin.on{display:inline-block;animation:l4m-rot .8s linear infinite}
+.spin svg{display:block;width:100%;height:100%}
+.spin.on{display:inline-block;animation:l4m-rot .8s linear infinite;filter:drop-shadow(0 0 5px rgba(255,255,255,.8))}
 .cdline{position:absolute;left:0;right:0;bottom:-1px;height:3px;background:rgba(255,255,255,.08);pointer-events:none;display:none}
-.cdline i{display:block;height:100%;width:0%;background:repeating-linear-gradient(135deg,#fff 0 6px,#777 6px 12px);transition:width .25s linear}
+.cdline i{display:block;height:100%;width:0%;background:repeating-linear-gradient(135deg,#fff 0 6px,#777 6px 12px);box-shadow:0 0 10px rgba(255,255,255,.7);transition:width .25s linear}
+.notice{display:none;margin:12px 14px 0;padding:10px 12px;align-items:center;gap:10px;border-radius:14px;background:rgba(255,255,255,.1);border:1px dashed rgba(255,255,255,.5)}
+.notice.on{display:flex}
+.nico{flex:none;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#fff;color:#000}
+.ntx{min-width:0;font-size:13px;font-weight:700;letter-spacing:.2px}
 .inputrow{display:flex;flex-direction:column;gap:10px;padding:13px 14px}
-.urlwrap{display:flex;align-items:center;gap:9px;padding:0 12px;border-radius:14px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.22)}
-.urlwrap:focus-within{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.16)}
+.urlwrap{display:flex;align-items:center;gap:9px;padding:0 12px;border-radius:14px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.22);transition:border-color .18s,box-shadow .18s}
+.urlwrap:focus-within{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.16),0 0 18px rgba(255,255,255,.2)}
 .url{flex:1;min-width:0;background:transparent;border:none;outline:none;color:#fff;padding:12px 0;font-size:14px}
 .url::placeholder{color:rgba(255,255,255,.4)}
 .url:disabled{opacity:.45}
-.go{position:relative;width:100%;min-height:46px;border:none;border-radius:14px;cursor:pointer;background:#fff;color:#000;font-size:14px;font-weight:900;letter-spacing:.8px;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s,background .18s,color .18s,opacity .15s}
-.go:hover:not(:disabled){background:#000;color:#fff}
-.go:disabled{opacity:.4;cursor:not-allowed}
+.go{position:relative;overflow:hidden;width:100%;min-height:46px;border:none;border-radius:14px;cursor:pointer;background:#fff;color:#000;font-size:14px;font-weight:900;letter-spacing:.8px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:4px 4px 0 rgba(255,255,255,.28),0 8px 24px rgba(255,255,255,.18);transition:transform .12s,background .18s,color .18s,opacity .15s}
+.go:hover:not(:disabled){background:#000;color:#fff;box-shadow:0 0 0 2px #fff,0 0 22px rgba(255,255,255,.5)}
+.go:active:not(:disabled){transform:translate(3px,3px)}
+.go:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
 .links{display:flex;gap:8px;width:100%}
-.lbtn{flex:1;min-height:40px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;cursor:pointer;color:#fff;font-size:12.5px;font-weight:800;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.24);text-decoration:none;transition:background .18s,color .18s}
-.lbtn:hover{background:#fff;color:#000}
+.lbtn{flex:1;min-height:40px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;cursor:pointer;color:#fff;font-size:12.5px;font-weight:800;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.24);text-decoration:none;transition:background .18s,color .18s,transform .15s}
+.lbtn:hover{background:#fff;color:#000;transform:translateY(-2px)}
 .result{display:none;margin:0 14px 13px;padding:12px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.4)}
 .result.on{display:block}
 .rtag{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:900;letter-spacing:.6px;margin-bottom:8px}
-.rurl{padding:9px 10px;border-radius:10px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.16);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all;max-height:84px;overflow-y:auto}
+.rurl{padding:9px 10px;border-radius:10px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.16);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all;max-height:84px;overflow-y:auto}
 .rbtns{display:flex;gap:8px;margin-top:10px}
-.rbtn{flex:1;min-height:40px;border-radius:12px;cursor:pointer;font-size:12.5px;font-weight:900;border:1px solid #fff;transition:background .18s,color .18s}
+.rbtn{flex:1;min-height:40px;border-radius:12px;cursor:pointer;font-size:12.5px;font-weight:900;border:1px solid #fff;transition:transform .12s,background .18s,color .18s}
 .rbtn.copy{background:#fff;color:#000}
 .rbtn.open{background:transparent;color:#fff}
 .rbtn.open:hover{background:#fff;color:#000}
+.rbtn:hover{transform:translateY(-2px)}
+.rbtn:active{transform:scale(.96)}
 .foot{display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px 11px;border-top:1px solid rgba(255,255,255,.12);font-size:11px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.75)}
-.fab{display:block;width:58px;height:58px;border-radius:50%;cursor:pointer;padding:0;color:#fff;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.35),rgba(255,255,255,.07));-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.5);box-shadow:0 10px 30px rgba(0,0,0,.7)}
+.fab{display:block;width:58px;height:58px;border-radius:50%;cursor:pointer;padding:0;color:#fff;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.35),rgba(255,255,255,.07));-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.5);box-shadow:0 10px 30px rgba(0,0,0,.7),0 0 22px rgba(255,255,255,.2),inset 0 1px 0 rgba(255,255,255,.6);transition:transform .18s}
+.fab:hover{transform:scale(1.1) rotate(-6deg)}
+.fab:active{transform:scale(.93)}
 .fab img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
-`;
+@media (max-width:480px){.panel{width:calc(100vw - 14px)}.head{padding:11px 12px;gap:9px}.title{font-size:14px}.ver{display:none}.status{min-height:42px;padding:10px 12px;font-size:13px}.inputrow{gap:9px;padding:11px 12px 12px}.urlwrap{padding:0 11px}.url{font-size:16px;padding:11px 0}.go{min-height:46px;font-size:13.5px}.lbtn{min-height:44px;font-size:13px}.notice{margin:10px 12px 0}.result{margin:0 12px 11px}.rbtn{min-height:44px}}`;
 
 function buildUI() {
   if (UI.root) return;
@@ -176,11 +169,11 @@ function buildUI() {
     <div class="urlwrap" id="urlwrap">
       <input class="url" id="url" type="url" placeholder="Nhập URL (vd: example.com)" disabled>
     </div>
-    <button class="go" id="go" type="submit" disabled>Bắt đầu</button>
-    <div class="links"><a class="lbtn" href="http://xteelezdev.x10.mx/" target="_blank" rel="noopener noreferrer">My Bio</a></div>
+    <button class="go" id="go" type="submit" disabled>✦ Bắt đầu</button>
+    <div class="links"><a class="lbtn" href="http://xteelezdev.x10.mx/" target="_blank" rel="noopener noreferrer">👤 My Bio</a></div>
   </form>
   <div class="result" id="result">
-    <div class="rtag">URL của bạn</div>
+    <div class="rtag">✓ URL của bạn</div>
     <div class="rurl" id="rurl"></div>
     <div class="rbtns">
       <button class="rbtn copy" id="rCopy">⧉ Copy URL</button>
@@ -273,7 +266,7 @@ async function getRecaptchaToken() {
 
 function getSiteKey() {
   const html = document.documentElement.innerHTML;
-  let m = html.match(/data-sitekey=["']([^"']+)["']/i) || html.match(/sitekey["']?\s*[:=]\s*["']([^"']+)["']/i);
+  const m = html.match(/data-sitekey=["']([^"']+)["']/i) || html.match(/sitekey["']?\s*[:=]\s*["']([^"']+)["']/i);
   if (m) return m[1];
   try {
     const cfg = window.___grecaptcha_cfg;
@@ -384,8 +377,8 @@ async function runBypass(rawInput) {
 
     setStatus('Đang khởi tạo widget…', 'info', true);
     const widgetInfo = await callWidgetClient(domain, traffic);
-    if (widgetInfo && widgetInfo.roles && widgetInfo.roles.session) {
-      if (!traffic.session) traffic.session = widgetInfo.roles.session;
+    if (widgetInfo && widgetInfo.roles && widgetInfo.roles.session && !traffic.session) {
+      traffic.session = widgetInfo.roles.session;
     }
 
     let token = await getRecaptchaToken();
@@ -471,14 +464,14 @@ async function runBypass(rawInput) {
 function init() {
   buildUI();
   UI.panel.style.display = 'block';
+  UI.input.disabled = false;
+  UI.go.disabled = false;
+  UI.input.value = location.href;
   const traffic = readTrafficParams();
   if (traffic.domain && traffic.session && traffic.key) {
     setStatus('Sẵn sàng — nhập URL và bấm Bắt đầu', 'info', false);
-    UI.input.disabled = false;
-    UI.go.disabled = false;
-    UI.input.value = location.href;
   } else {
-    setStatus('Trang không chứa traffic params', 'warn', false);
+    setStatus('⚠ Không đọc được traffic params — vẫn có thể thử nhập URL thủ công', 'warn', false);
   }
 }
 
